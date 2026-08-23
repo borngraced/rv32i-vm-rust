@@ -1,5 +1,5 @@
 [package]
-name = "rv3-vm"
+name = "rv32i-vm-rust"
 version = "0.1.0"
 edition = "2024"
 

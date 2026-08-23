@@ -24,7 +24,7 @@ fn main() {
     loop {
         let instr = vm.fetch();
         let (opcode, instr) = vm.decode(instr);
-        println!("{:?}, {:?}", opcode, instr);
+        // println!("{:?}, {:?}", opcode, instr);
         vm.execute(opcode, instr);
         sleep(Duration::from_secs(1));
     }
@@ -301,23 +301,25 @@ impl VM {
                 eaddr &= s.imm4_0();
                 let eaddr = self.register[s.rs1() as usize].wrapping_add(sext(eaddr, 12));
 
-                let bytes = match s.func3() {
+                let (op, bytes) = match s.func3() {
                     // STORE BYTE
-                    0x0 => 0xFF,
+                    0x0 => ("SB", 0xFF),
                     // STORE HALF WORD
                     0x1 => {
                         self.panic_if_addr_is_unaligned(eaddr, 2);
-                        0xFFFF
+                        ("SH", 0xFFFF)
                     }
                     // STORE WORD
                     0x2 => {
                         self.panic_if_addr_is_unaligned(eaddr, 4);
-                        0xFFFFFFFF
+                        ("SW", 0xFFFFFFFF)
                     }
                     _ => unimplemented!("coming soon D:"),
                 };
 
                 self.write_memory(eaddr, self.register[s.rs2() as usize] & bytes);
+
+                println!("{op} {:x} {:x} {eaddr:x}", s.rs1(), s.rs2());
 
                 self.update_pc();
             }
@@ -399,8 +401,8 @@ impl VM {
 }
 
 fn sext(val: u32, bits_count: u32) -> u32 {
-    if ((bits_count >> (bits_count - 1)) & 0x1) == 1 {
-        val | (0xFFFFFFFF >> bits_count)
+    if ((val >> (bits_count - 1)) & 0x1) == 1 {
+        val | (0xFFFFFFFF << bits_count)
     } else {
         val
     }
