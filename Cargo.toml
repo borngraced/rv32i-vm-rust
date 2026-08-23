@@ -1,0 +1,8 @@
+[package]
+name = "rv3-vm"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+elf = "0.8.0"
+packed_bits = "0.3.0"
