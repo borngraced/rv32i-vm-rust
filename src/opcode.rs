@@ -10,6 +10,7 @@ pub enum Opcode {
     Jalr = 0x67,
     Lui = 0x37,
     Auipc = 0x17,
+    System = 0x73,
 }
 
 impl From<u32> for Opcode {
@@ -24,6 +25,7 @@ impl From<u32> for Opcode {
             0x67 => Self::Jalr,
             0x37 => Self::Lui,
             0x17 => Self::Auipc,
+            0x73 => Self::System,
             _ => unimplemented!("coming soon D:"),
         }
     }

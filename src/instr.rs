@@ -19,8 +19,9 @@ impl BaseInstr {
             Opcode::OpImm | Opcode::Load | Opcode::Jalr => BaseInstr::Itype(Itype::from_raw(i)),
             Opcode::Store => BaseInstr::Stype(Stype::from_raw(i)),
             Opcode::Branch => BaseInstr::Btype(Btype::from_raw(i)),
-            Opcode::Jal => BaseInstr::Jtype(Jtype::from_raw(i)),
+            Opcode::Jal | Opcode::Jalr => BaseInstr::Jtype(Jtype::from_raw(i)),
             Opcode::Lui | Opcode::Auipc => BaseInstr::Utype(Utype::from_raw(i)),
+            Opcode::System => BaseInstr::Itype(Itype::from_raw(i)),
         }
     }
 
@@ -84,12 +85,14 @@ packed_bits!(Jtype: u32{
     rd: 5,
     imm19_12: 8,
     imm11: 1,
-    immm10_1:10,
+    imm10_1:10,
     imm20: 1,
 });
 
 #[cfg(test)]
 mod tests {
+    use crate::sext;
+
     use super::*;
 
     #[test]
@@ -145,5 +148,43 @@ mod tests {
         assert_eq!(utype.imm31_12(), 0x12345);
         assert_eq!(utype.rd(), 10);
         assert_eq!(utype.opcode(), 55);
+    }
+
+    #[test]
+    fn test_jtype() {
+        let instr = 0xfe5ff0ef;
+        let j = Jtype::from_raw(instr);
+
+        assert_eq!(j.opcode(), 0x6f);
+        assert_eq!(j.rd(), 0x01);
+        assert_eq!(j.imm20(), 0x1);
+        assert_eq!(j.imm19_12(), 0xff);
+        assert_eq!(j.imm11(), 0x1);
+        assert_eq!(j.imm10_1(), 0x3f2);
+
+        let mut eaddr =
+            (j.imm20() << 20) | (j.imm19_12() << 12) | (j.imm11() << 11) | (j.imm10_1() << 1);
+
+        println!(
+            "20:{:#x}; 19_12:{:#x}; 11:{:#x}; 10_1:{:#x}",
+            j.imm20(),
+            j.imm19_12(),
+            j.imm11(),
+            j.imm10_1()
+        );
+        println!("eaddr bin: {:b}, hex: {:x}", eaddr, eaddr);
+        println!("SIGN BIT {}", j.imm20());
+
+        let eaddr = sext(eaddr, 21);
+        println!("eaddr: {:x}", eaddr);
+
+        let mut eaddr2 = 0;
+        eaddr2 |= j.imm20() << 20;
+        eaddr2 |= (j.imm19_12() << 12);
+        eaddr2 |= (j.imm11() << 11);
+        eaddr2 |= (j.imm10_1() << 1);
+        let eaddr2 = sext(eaddr2, 21);
+
+        println!("eaddr2 {}", eaddr2 as i32);
     }
 }

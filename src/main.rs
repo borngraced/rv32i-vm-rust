@@ -24,16 +24,16 @@ fn main() {
     loop {
         let instr = vm.fetch();
         let (opcode, instr) = vm.decode(instr);
-        // println!("{:?}, {:?}", opcode, instr);
+        // println!("{:x?}, {:?}", opcode, instr);
         vm.execute(opcode, instr);
-        sleep(Duration::from_secs(1));
+        // sleep(Duration::from_secs(1));
     }
 }
 
 struct VM {
     memory: Vec<u8>,
     register: [u32; 31],
-    pc: usize,
+    pc: u32,
 }
 
 impl VM {
@@ -64,11 +64,12 @@ impl VM {
         Self {
             memory: text_section_data.0.to_vec(),
             register: [0; 31],
-            pc: image.ehdr.e_entry as usize,
+            pc: image.ehdr.e_entry as u32,
         }
     }
 
-    fn read_memory(&self, addr: usize) -> u32 {
+    fn read_memory(&self, addr: u32) -> u32 {
+        let addr = addr as usize;
         let mut data: u32 = self.memory[addr + 3] as u32;
         data <<= 8;
         data |= self.memory[addr + 2] as u32;
@@ -121,17 +122,17 @@ impl VM {
                     // ADD
                     (0x0, 0x0) => {
                         self.register[rd] = rs1 + rs2;
-                        println!("ADD {}, {}, {}", r.rd(), r.rs1(), r.rs2());
+                        println!("ADD {:x}, {:x}, {:x}", r.rd(), r.rs1(), r.rs2());
                     }
                     // SUB
                     (0x40, 0x0) => {
                         self.register[rd] = rs1 - rs2;
-                        println!("SUB {}, {}, {}", r.rd(), r.rs1(), r.rs2());
+                        println!("SUB {:x}, {:x}, {:x}", r.rd(), r.rs1(), r.rs2());
                     }
                     // SLL
                     (0x0, 0x1) => {
                         self.register[rd] = rs1 << rs2;
-                        println!("SLL {}, {}, {}", r.rd(), r.rs1(), r.rs2());
+                        println!("SLL {:x}, {:x}, {:x}", r.rd(), r.rs1(), r.rs2());
                     }
                     // SLT
                     (0x0, 0x2) => {
@@ -140,7 +141,7 @@ impl VM {
                         } else {
                             self.register[rd] = 0;
                         }
-                        println!("SLT {}, {}, {}", r.rd(), r.rs1(), r.rs2());
+                        println!("SLT {:x}, {:x}, {:x}", r.rd(), r.rs1(), r.rs2());
                     }
                     // SLTU
                     (0x0, 0x3) => {
@@ -149,17 +150,17 @@ impl VM {
                         } else {
                             self.register[rd] = 0;
                         }
-                        println!("SLTU {}, {}, {}", r.rd(), r.rs1(), sext(rs2, 5));
+                        println!("SLTU {:x}, {:x}, {:x}", r.rd(), r.rs1(), sext(rs2, 5));
                     }
                     // XOR
                     (0x0, 0x4) => {
                         self.register[rd] = rs1 ^ rs2;
-                        println!("SLTU {}, {}, {}", r.rd(), r.rs1(), r.rs2());
+                        println!("SLTU {:x}, {:x}, {:x}", r.rd(), r.rs1(), r.rs2());
                     }
                     // SRL
                     (0x0, 0x5) => {
                         self.register[rd] = rs1 >> rs2;
-                        println!("SRL {}, {}, {}", r.rd(), r.rs1(), r.rs2());
+                        println!("SRL {:x}, {:}, {:x}", r.rd(), r.rs1(), r.rs2());
                     }
                     // SRA
                     (0x40, 0x5) => {
@@ -168,17 +169,17 @@ impl VM {
                         } else {
                             self.register[rd] = rs1 >> rs2;
                         }
-                        println!("SRA {}, {}, {}", r.rd(), r.rs1(), rs2);
+                        println!("SRA {:x}, {:}, {:}", r.rd(), r.rs1(), rs2);
                     }
                     // OR
                     (0x0, 0x6) => {
                         self.register[rd] = rs1 | rs2;
-                        println!("OR {}, {}, {}", r.rd(), r.rs1(), r.rs2());
+                        println!("OR {:x}, {:}, {:}", r.rd(), r.rs1(), r.rs2());
                     }
                     // AND
                     (0x0, 0x7) => {
                         self.register[rd] = rs1 & rs2;
-                        println!("AND {}, {}, {}", r.rd(), r.rs1(), r.rs2());
+                        println!("AND {:x}, {:x}, {:x}", r.rd(), r.rs1(), r.rs2());
                     }
                     _ => unimplemented!("coming soon D:"),
                 }
@@ -188,42 +189,40 @@ impl VM {
                 let rd = i.rd() as usize;
                 let rs1 = i.rs1() as usize;
                 let imm = sext(i.imm11_0(), 12);
-
                 match (opcode, i.func3()) {
                     // ADDI
                     (Opcode::OpImm, 0x0) => {
-                        self.register[rd] = self.register[rs1] + imm;
-                        println!("ADDI {}, {}, {}", i.rd(), i.rs1(), imm);
+                        self.register[rd] = self.register[rs1].wrapping_add_signed(imm);
+                        println!("ADDI {:x}, {:x}, {}", i.rd(), i.rs1(), imm);
                     }
                     // SLTI .. SLTIU
                     (Opcode::OpImm, 0x2 | 0x3) => {
-                        if self.register[rs1] < imm {
+                        if (self.register[rs1] as i32) < imm {
                             self.register[rd] = 1;
                         } else {
                             self.register[rd] = 0;
                         }
-                        println!("SLTI(U) {}, {}, {}", i.rd(), i.rs1(), imm);
+                        println!("SLTI(U) {:x}, {:x}, {}", i.rd(), i.rs1(), imm);
                     }
                     // SLLI .. SLLIU
                     (Opcode::OpImm, 0x1) => {
                         self.register[rd] = self.register[rs1] << imm;
-                        println!("SLLII(U) {}, {}, {}", i.rd(), i.rs1(), imm);
+                        println!("SLLII(U) {:x}, {:x}, {}", i.rd(), i.rs1(), imm);
                     }
                     // XORI
                     (Opcode::OpImm, 0x4) => {
-                        self.register[rd] = self.register[rs1] ^ imm;
-                        println!("XORI {}, {}, {}", i.rd(), i.rs1(), imm);
-                        println!("RESULT = {}", self.register[rd]);
+                        self.register[rd] = (self.register[rs1] as i32 ^ imm) as u32;
+                        println!("XORI {:x}, {:x}, {}", i.rd(), i.rs1(), imm);
                     }
                     // ORI
                     (Opcode::OpImm, 0x6) => {
-                        self.register[rd] = self.register[rs1] | imm;
-                        println!("ORI {}, {}, {}", i.rd(), i.rs1(), imm);
+                        self.register[rd] = (self.register[rs1] as i32 | imm) as u32;
+                        println!("ORI {}, {:x}, {:x}", i.rd(), i.rs1(), imm);
                     }
                     // ANDI
                     (Opcode::OpImm, 0x7) => {
-                        self.register[rd] = self.register[rs1] & imm;
-                        println!("ANDI {}, {}, {}", i.rd(), i.rs1(), imm);
+                        self.register[rd] = (self.register[rs1] as i32 & imm) as u32;
+                        println!("ANDI {:x}, {:x}, {:x}", i.rd(), i.rs1(), imm);
                     }
 
                     // LOAD BYTE
@@ -231,22 +230,22 @@ impl VM {
                         if i.rd() == 0 {
                             panic!("can't load x0");
                         }
-                        let eaddr = self.register[rs1].wrapping_add(imm) as usize;
+                        let eaddr = self.register[rs1].wrapping_add_signed(imm);
                         self.register[rd] = self.read_memory(eaddr) & 0xFF;
 
-                        println!("LB {}, {}, {:x}", i.rd(), i.rs1(), imm);
+                        println!("LB {:x}, {:x}, {}", i.rd(), i.rs1(), imm);
                     }
                     // LOAD HALF WORD
                     (Opcode::Load, 0x1) => {
                         if i.rd() == 0 {
                             panic!("can't load x0");
                         }
-                        let eaddr = self.register[rs1].wrapping_add(imm);
+                        let eaddr = self.register[rs1].wrapping_add_signed(imm);
                         self.panic_if_addr_is_unaligned(eaddr, 2);
 
-                        self.register[rd] = self.read_memory(eaddr as usize) & 0xFFFF;
+                        self.register[rd] = self.read_memory(eaddr) & 0xFFFF;
 
-                        println!("LH {}, {}, {:x}", i.rd(), i.rs1(), imm);
+                        println!("LH {:x}, {:x}, {}", i.rd(), i.rs1(), imm);
                     }
                     // LOAD WORD
                     (Opcode::Load, 0x2) => {
@@ -254,11 +253,11 @@ impl VM {
                             panic!("can't load x0");
                         }
 
-                        let eaddr = self.register[rs1].wrapping_add(imm);
+                        let eaddr = self.register[rs1].wrapping_add_signed(imm);
                         self.panic_if_addr_is_unaligned(eaddr, 4);
 
-                        self.register[rd] = self.read_memory(eaddr as usize);
-                        println!("LW {}, {}, {:x}", i.rd(), i.rs1(), imm);
+                        self.register[rd] = self.read_memory(eaddr);
+                        println!("LW {:x}, {:x}, {}", i.rd(), i.rs1(), imm);
                     }
                     // LOAD BYTE UNSIGNED
                     (Opcode::Load, 0x4) => {
@@ -266,9 +265,10 @@ impl VM {
                             panic!("can't load x0");
                         }
 
-                        let eaddr = self.register[rs1].wrapping_add(imm) as usize;
+                        let eaddr = self.register[rs1].wrapping_add_signed(imm);
                         self.register[rd] = zext(self.read_memory(eaddr) & 0xFF, 8);
-                        println!("LWU {}, {}, {:x}", i.rd(), i.rs1(), imm);
+
+                        println!("LWU {:x}, {:x}, {}", i.rd(), i.rs1(), imm);
                     }
                     // LOAD HALF WORD UNSIGNED
                     (Opcode::Load, 0x5) => {
@@ -276,18 +276,18 @@ impl VM {
                             panic!("can't load x0");
                         }
 
-                        let eaddr = self.register[rs1].wrapping_add(imm);
+                        let eaddr = self.register[rs1].wrapping_add_signed(imm);
                         self.panic_if_addr_is_unaligned(eaddr, 2);
 
-                        self.register[rd] = zext(self.read_memory(eaddr as usize) & 0xFFFF, 16);
-                        println!("LHU {}, {}, {:x}", i.rd(), i.rs1(), imm);
+                        self.register[rd] = zext(self.read_memory(eaddr) & 0xFFFF, 16);
+                        println!("LHU {:x}, {:x}, {}", i.rd(), i.rs1(), imm);
                     }
-                    (Opcode::Jal, 0x0) => {
-                        let mut eaddr = self.register[rs1].wrapping_add(imm) as usize;
+                    (Opcode::Jalr, 0x0) => {
+                        let mut eaddr = self.register[rs1].wrapping_add_signed(imm);
                         eaddr &= 0xFFFFFFFE; // turn off lsb
                         self.register[rd] = self.pc as u32 + 4;
-                        self.pc += eaddr;
-                        println!("JAL {}", imm);
+                        self.pc = self.pc.wrapping_add_signed(eaddr as i32);
+                        println!("JALR {}", imm);
                         return;
                     }
                     _ => unimplemented!("coming soon D:"),
@@ -296,11 +296,8 @@ impl VM {
                 self.update_pc();
             }
             BaseInstr::Stype(s) => {
-                let mut eaddr = s.imm11_5();
-                eaddr <<= 4;
-                eaddr &= s.imm4_0();
-                let eaddr = self.register[s.rs1() as usize].wrapping_add(sext(eaddr, 12));
-
+                let mut eaddr = (s.imm11_5() << 5) | (s.imm4_0());
+                let eaddr = self.register[s.rs1() as usize].wrapping_add_signed(sext(eaddr, 12));
                 let (op, bytes) = match s.func3() {
                     // STORE BYTE
                     0x0 => ("SB", 0xFF),
@@ -328,19 +325,19 @@ impl VM {
                 let rs2 = b.rs2() as usize;
                 let mut eaddr = b.imm12();
                 eaddr <<= 1;
-                eaddr &= b.imm11();
+                eaddr |= b.imm11();
                 eaddr <<= 6;
-                eaddr &= b.imm10_5();
+                eaddr |= b.imm10_5();
                 eaddr <<= 4;
-                eaddr &= b.imm4_1();
-                eaddr = sext(eaddr, 12);
+                eaddr |= b.imm4_1();
+                let eaddr = sext(eaddr, 12);
 
-                self.panic_if_addr_is_unaligned(eaddr, 2);
-                self.panic_if_addr_is_unaligned(eaddr, 4);
+                self.panic_if_addr_is_unaligned(eaddr as u32, 2);
+                self.panic_if_addr_is_unaligned(eaddr as u32, 4);
 
-                let branch = |op: &str, pc: &mut usize, cond| {
+                let branch = |op: &str, pc: &mut u32, cond| {
                     if cond {
-                        *pc = pc.wrapping_add(eaddr as usize);
+                        *pc = pc.wrapping_add_signed(eaddr);
                     } else {
                         *pc = pc.wrapping_add(4);
                     }
@@ -372,24 +369,25 @@ impl VM {
                 };
             }
             BaseInstr::Jtype(j) => {
-                let mut eaddr = j.imm20();
-                eaddr <<= 8;
-                eaddr &= j.imm19_12();
-                eaddr <<= 1;
-                eaddr &= j.imm11();
-                eaddr <<= 10;
-                eaddr &= j.immm10_1();
-                eaddr = sext(eaddr, 20);
+                let mut eaddr: i32 = sext(
+                    (j.imm20() << 20)
+                        | (j.imm19_12() << 12)
+                        | (j.imm11() << 11)
+                        | (j.imm10_1() << 1),
+                    21,
+                ) as i32;
 
-                self.register[j.rd() as usize] = self.pc as u32 + 4;
-                self.pc += eaddr as usize;
-                println!("JALR {:x}", eaddr);
+                self.register[j.rd() as usize] = self.pc.wrapping_add(4) as u32;
+                self.pc = self.pc.wrapping_add_signed(eaddr);
+                println!("JAL {}", eaddr);
+                return;
             }
             BaseInstr::Utype(u) => {
                 if opcode == Opcode::Lui {
-                    self.register[u.rd() as usize] = sext(u.imm31_12() << 12, 20)
+                    self.register[u.rd() as usize] = sext(u.imm31_12() << 12, 20) as u32
                 } else if opcode == Opcode::Auipc {
-                    self.register[u.rd() as usize] = self.pc as u32 + sext(u.imm31_12() << 12, 20)
+                    self.register[u.rd() as usize] =
+                        self.pc.wrapping_add_signed(sext(u.imm31_12() << 12, 20))
                 } else {
                     unimplemented!("utype not recognized");
                 }
@@ -400,12 +398,12 @@ impl VM {
     }
 }
 
-fn sext(val: u32, bits_count: u32) -> u32 {
+fn sext(mut val: u32, bits_count: u32) -> i32 {
     if ((val >> (bits_count - 1)) & 0x1) == 1 {
-        val | (0xFFFFFFFF << bits_count)
-    } else {
-        val
+        val |= (0xFFFFFFFF << bits_count);
     }
+
+    val as i32
 }
 
 fn zext(val: u32, bits_count: u32) -> u32 {
