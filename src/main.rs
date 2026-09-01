@@ -1,5 +1,4 @@
 #![allow(clippy::too_many_arguments)]
-#![allow(clippy::nursery::needless_type_cast)]
 
 pub mod instr;
 use instr::*;
